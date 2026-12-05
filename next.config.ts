@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+ // output: "export",
   webpack(config) {
     config.module.rules.push({
       test: /\.svg$/,
@@ -10,6 +11,7 @@ const nextConfig: NextConfig = {
     return config;
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "http",
@@ -24,15 +26,15 @@ const nextConfig: NextConfig = {
         protocol: "http",
         hostname: "127.0.0.1",
       },
-       {
+      {
         protocol: "https",
         hostname: "storage.example.com",
       },
-       {
+      {
         protocol: "https",
         hostname: "png.pngtree.com",
       },
-      
+
       // If you have a staging or production domain, add it here too:
       // {
       //   protocol: "https",

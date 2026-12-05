@@ -225,7 +225,7 @@ export default function WithdrawsTable({
                     </TableCell>
                     <TableCell className="pr-6 whitespace-nowrap">
                       <div className="flex gap-2">
-                        <Link href={`/withdraws/${item.id}`}>
+                        <Link href={`/withdraws/details?id=${item.id}`}>
                           <Button size="xs" variant="outline">
                             View
                           </Button>

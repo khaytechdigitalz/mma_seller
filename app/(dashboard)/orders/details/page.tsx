@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,7 @@ import OrderTracking from "@/components/orders/order-details/order-tracking";
 import { UpdateOrderStatusModal } from "@/components/orders/order-details/update-order-status-modal";
 // import { UpdateOrderItemStatusModal } from "@/components/orders/order-details/update-order-item-status-modal";
 
-
-export default function OrderDetails() {
+function OrderDetailsContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id");
 
@@ -27,7 +26,6 @@ export default function OrderDetails() {
 
   // Modal display states
   const [isOrderStatusModalOpen, setIsOrderStatusModalOpen] = useState(false);
-  const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const [selectedItemForStatusUpdate, setSelectedItemForStatusUpdate] =
     useState<OrderItem | null>(null);
 
@@ -88,7 +86,7 @@ export default function OrderDetails() {
             onClick={() => setIsOrderStatusModalOpen(true)}
           >
             Update Order Status
-          </Button> 
+          </Button>
           <Button size="xs" variant="outline">
             Export
           </Button>
@@ -130,9 +128,8 @@ export default function OrderDetails() {
         onClose={() => setIsOrderStatusModalOpen(false)}
         onSuccess={fetchOrderDetails}
       />
- 
 
-      {/* Endpoint 3: POST /orders/order-items/[id]/update-status 
+      {/* Endpoint 3: POST /orders/order-items/[id]/update-status
       <UpdateOrderItemStatusModal
         item={selectedItemForStatusUpdate}
         isOpen={!!selectedItemForStatusUpdate}
@@ -141,5 +138,19 @@ export default function OrderDetails() {
       />
       */}
     </div>
+  );
+}
+
+export default function OrderDetails() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-white p-8 rounded-2xl w-full flex justify-center items-center min-h-[400px]">
+          <p className="text-sm text-gray-500">Loading order details...</p>
+        </div>
+      }
+    >
+      <OrderDetailsContent />
+    </Suspense>
   );
 }

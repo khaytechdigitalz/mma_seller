@@ -115,7 +115,7 @@ export default function AllNotificationsPage() {
             {filteredNotifications.map((item) => (
               <div
                 key={item.id}
-                onClick={() => router.push(`/notifications/${item.id}`)}
+                onClick={() => router.push(`/notifications/details?id=${item.id}`)}
                 className={`p-4 sm:p-5 flex items-center justify-between gap-4 transition-all cursor-pointer group ${
                   !item.admin_read ? "bg-primary/[0.02] hover:bg-primary/[0.05]" : "hover:bg-gray-50/80"
                 }`}

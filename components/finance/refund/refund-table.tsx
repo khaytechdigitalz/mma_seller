@@ -301,7 +301,7 @@ export default function RefundTable() {
 
                     <TableCell className="pr-6 whitespace-nowrap">
                       <div className="flex items-center gap-2"> 
-                        <Link href={`/refunds/${item.id}`}>
+                        <Link href={`/refunds/details?refundId=${item.id}`}>
                           <Button size="xs" variant="outline">
                             View Details
                           </Button>

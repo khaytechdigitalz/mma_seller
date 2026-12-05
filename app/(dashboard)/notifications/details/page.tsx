@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Bell, Calendar, ShieldCheck, Loader2, UserCheck, CheckCircle2 } from "lucide-react";
@@ -18,31 +18,35 @@ interface NotificationDetail {
   updated_at: string;
 }
 
-export default function NotificationDetailsPage() {
-  const { id } = useParams();
+function NotificationDetailsContent() {
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id");
   const router = useRouter();
   const [notification, setNotification] = useState<NotificationDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (id) {
-      fetchNotificationDetails();
-    }
-  }, [id]);
-
-  const fetchNotificationDetails = async () => {
-    try {
-      setLoading(true);
-      const res = await apiClient.get(`/notifications/details/${id}`);
-      if (res.data?.status) {
-        setNotification(res.data.data);
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to load notification details.");
-    } finally {
+    if (!id) {
       setLoading(false);
+      return;
     }
-  };
+
+    const fetchNotificationDetails = async () => {
+      try {
+        setLoading(true);
+        const res = await apiClient.get(`/notifications/details/${id}`);
+        if (res.data?.status) {
+          setNotification(res.data.data);
+        }
+      } catch (error: any) {
+        toast.error(error?.response?.data?.message || "Failed to load notification details.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchNotificationDetails();
+  }, [id]);
 
   if (loading) {
     return (
@@ -72,7 +76,6 @@ export default function NotificationDetailsPage() {
 
   return (
     <div className="max-w-full mx-auto p-6 space-y-6 animate-in fade-in duration-300">
-      {/* Top Action Header */}
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => router.back()} className="gap-2 text-xs font-semibold">
           <ArrowLeft className="size-4" /> Back to Notifications
@@ -80,9 +83,7 @@ export default function NotificationDetailsPage() {
         <span className="text-xs font-medium text-gray-400">System Alert View</span>
       </div>
 
-      {/* Main Container */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-100 shadow-xs space-y-6">
-        {/* Header Metadata */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-5">
           <div className="flex items-start gap-3.5">
             <div className="p-3 rounded-2xl bg-primary/10 text-primary shrink-0 shadow-xs">
@@ -101,7 +102,6 @@ export default function NotificationDetailsPage() {
           </div>
         </div>
 
-        {/* Message Content Box */}
         <div className="space-y-2.5">
           <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Message Content</h4>
           <div className="bg-gray-50/70 p-5 rounded-2xl border border-gray-100 text-sm text-gray-700 leading-relaxed shadow-2xs">
@@ -109,13 +109,12 @@ export default function NotificationDetailsPage() {
           </div>
         </div>
 
-        {/* Footer Metadata & Status Badges */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-gray-100 text-xs">
           <div className="flex items-center gap-2 text-gray-500 font-medium">
             <UserCheck className="size-4 text-gray-400" />
             <span>Target User ID: <strong className="text-gray-900">#{notification.user_id}</strong></span>
           </div>
-          
+
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200/60 font-semibold">
               <CheckCircle2 className="size-3.5 text-emerald-600" /> Admin Read Status Synced
@@ -124,5 +123,20 @@ export default function NotificationDetailsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function NotificationDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-[450px] space-y-3">
+          <Loader2 className="size-7 animate-spin text-primary" />
+          <p className="text-xs text-gray-400 font-medium">Loading notification details...</p>
+        </div>
+      }
+    >
+      <NotificationDetailsContent />
+    </Suspense>
   );
 }

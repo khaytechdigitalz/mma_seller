@@ -5,10 +5,9 @@ import { useParams } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 
-export default function CouponDetails() {
+export default function CouponDetailsClient() {
   const params = useParams();
-  const couponId = params?.id as string;
-
+ const couponId = params?.id as string;
   return (
     <div className="w-full bg-white rounded-2xl mx-auto p-4 sm:p-6 space-y-4">
       {/* Header */}

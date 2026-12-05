@@ -1,19 +1,17 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Image from "next/image";
-import { 
-  ArrowLeft, 
-  Loader2, 
-  User, 
-  ShoppingBag, 
-  Code2, 
-  Calendar, 
-  Mail, 
-  MapPin, 
+import {
+  ArrowLeft,
+  Loader2,
+  User,
+  ShoppingBag,
+  Calendar,
+  Mail,
+  MapPin,
   Receipt,
-  Store
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,7 +93,19 @@ export interface TransactionDetail {
   seller?: Seller;
 }
 
-export default function TransactionDetailsPage() {
+// Base URL for uploaded files. If unset, images load from the frontend domain.
+const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL ?? "";
+
+function LoadingState() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[400px]">
+      <Loader2 className="size-8 animate-spin text-primary mb-2" />
+      <p className="text-sm text-gray-500">Loading transaction details...</p>
+    </div>
+  );
+}
+
+function TransactionDetailsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const id = searchParams.get("id");
@@ -168,14 +178,7 @@ export default function TransactionDetailsPage() {
     });
   };
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px]">
-        <Loader2 className="size-8 animate-spin text-primary mb-2" />
-        <p className="text-sm text-gray-500">Loading transaction details...</p>
-      </div>
-    );
-  }
+  if (loading) return <LoadingState />;
 
   if (error || !transaction) {
     return (
@@ -191,6 +194,7 @@ export default function TransactionDetailsPage() {
 
   const masterOrder = transaction.master_order;
   const customer = masterOrder?.user;
+  const currency = transaction.currency || "NGN";
 
   return (
     <div className="space-y-6 max-w-full mx-auto">
@@ -220,7 +224,7 @@ export default function TransactionDetailsPage() {
         <div className="text-left sm:text-right">
           <span className="text-xs text-gray-400 font-medium block">Sub-Order Total</span>
           <span className="text-2xl font-extrabold text-gray-900">
-            {formatCurrency(transaction.total_amount, transaction.currency || "NGN")}
+            {formatCurrency(transaction.total_amount, currency)}
           </span>
         </div>
       </div>
@@ -237,13 +241,13 @@ export default function TransactionDetailsPage() {
               <div>
                 <span className="text-xs text-gray-400 block">Subtotal</span>
                 <span className="font-semibold text-gray-800">
-                  {formatCurrency(transaction.subtotal, transaction.currency || "NGN")}
+                  {formatCurrency(transaction.subtotal, currency)}
                 </span>
               </div>
               <div>
                 <span className="text-xs text-gray-400 block">Shipping Fee</span>
                 <span className="font-semibold text-gray-800">
-                  {formatCurrency(transaction.shipping_fee, transaction.currency || "NGN")}
+                  {formatCurrency(transaction.shipping_fee, currency)}
                 </span>
               </div>
               <div>
@@ -279,9 +283,10 @@ export default function TransactionDetailsPage() {
                     {item.product?.thumbnail && (
                       <div className="size-12 relative rounded-lg overflow-hidden shrink-0 border border-gray-100">
                         <Image
-                          src={`/${item.product.thumbnail}`}
+                          src={`${STORAGE_URL}/${item.product.thumbnail}`}
                           alt={item.product.name}
                           fill
+                          unoptimized
                           className="object-cover"
                         />
                       </div>
@@ -295,27 +300,16 @@ export default function TransactionDetailsPage() {
                   </div>
                   <div className="text-right">
                     <p className="font-medium text-gray-900">
-                      {formatCurrency(item.total_price, transaction.currency || "NGN")}
+                      {formatCurrency(item.total_price, currency)}
                     </p>
                     <p className="text-xs text-gray-400">
-                      {formatCurrency(item.unit_price, transaction.currency || "NGN")} / unit
+                      {formatCurrency(item.unit_price, currency)} / unit
                     </p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-
-          {/* Raw JSON Payload 
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs">
-            <h2 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
-              <Code2 className="size-5 text-primary" /> Raw Sub-Order Data
-            </h2>
-            <pre className="bg-gray-950 text-emerald-400 p-4 rounded-xl text-xs overflow-x-auto font-mono max-h-60 leading-relaxed">
-              {JSON.stringify(transaction, null, 2)}
-            </pre>
-          </div>
-          */}
         </div>
 
         {/* Right Column (1/3): Customer & Shipping Info */}
@@ -361,5 +355,13 @@ export default function TransactionDetailsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function TransactionDetailsPage() {
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <TransactionDetailsContent />
+    </Suspense>
   );
 }
