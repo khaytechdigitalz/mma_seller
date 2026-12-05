@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -38,10 +38,21 @@ interface TicketData {
   messages: Message[];
 }
 
-export default function TicketDetails() {
-  const params = useParams();
+function LoadingState() {
+  return (
+    <div className="bg-white rounded-2xl p-8 flex items-center justify-center min-h-[400px]">
+      <div className="flex items-center gap-2 text-teal-600">
+        <Loader2 className="w-6 h-6 animate-spin" />
+        <span className="text-sm font-medium">Loading ticket details...</span>
+      </div>
+    </div>
+  );
+}
+
+function TicketDetailsContent() {
+  const searchParams = useSearchParams();
   const router = useRouter();
-  const ticketId = params.id;
+  const ticketId = searchParams.get("ticket_id");
 
   const [ticket, setTicket] = useState<TicketData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +70,10 @@ export default function TicketDetails() {
   const [closingTicket, setClosingTicket] = useState(false);
 
   const fetchTicketDetails = useCallback(async () => {
-    if (!ticketId) return;
+    if (!ticketId) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const response = await apiClient.get(`/tickets/${ticketId}`);
@@ -94,13 +108,15 @@ export default function TicketDetails() {
       };
 
       const response = await apiClient.post(`/tickets/${ticketId}/reply`, payload);
-      if (response.status === 200 || response.data?.status) {
-        toast.success("Reply sent successfully.");
-        setReplyMessage("");
-        setReplyAttachment("");
-        setIsReplyModalOpen(false);
-        fetchTicketDetails();
+      if (response.data?.status === false) {
+        toast.error(response.data?.message || "Failed to send reply.");
+        return;
       }
+      toast.success("Reply sent successfully.");
+      setReplyMessage("");
+      setReplyAttachment("");
+      setIsReplyModalOpen(false);
+      fetchTicketDetails();
     } catch (err: any) {
       console.error("Failed to send reply:", err);
       toast.error(err?.response?.data?.message || "Failed to send reply.");
@@ -114,11 +130,13 @@ export default function TicketDetails() {
     try {
       setClosingTicket(true);
       const response = await apiClient.patch(`/tickets/${ticketId}/close`);
-      if (response.status === 200 || response.data?.status) {
-        toast.success("Ticket closed successfully.");
-        setIsCloseModalOpen(false);
-        fetchTicketDetails();
+      if (response.data?.status === false) {
+        toast.error(response.data?.message || "Failed to close ticket.");
+        return;
       }
+      toast.success("Ticket closed successfully.");
+      setIsCloseModalOpen(false);
+      fetchTicketDetails();
     } catch (err: any) {
       console.error("Failed to close ticket:", err);
       toast.error(err?.response?.data?.message || "Failed to close ticket.");
@@ -140,16 +158,8 @@ export default function TicketDetails() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="bg-white rounded-2xl p-8 flex items-center justify-center min-h-[400px]">
-        <div className="flex items-center gap-2 text-teal-600">
-          <Loader2 className="w-6 h-6 animate-spin" />
-          <span className="text-sm font-medium">Loading ticket details...</span>
-        </div>
-      </div>
-    );
-  }
+  // Full-page loader only on first load, not when refreshing after an action
+  if (loading && !ticket) return <LoadingState />;
 
   if (!ticket) {
     return (
@@ -160,10 +170,12 @@ export default function TicketDetails() {
     );
   }
 
+  const isClosed = ticket.status?.toLowerCase() === "closed";
+
   return (
     <div className="bg-white rounded-2xl p-4 sm:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
         <div className="space-y-1">
           <PageHeader title={`Ticket #${ticket.ticket_id}`} backHref="/support" />
           <p className="text-xs text-gray-500 pl-7">
@@ -177,7 +189,7 @@ export default function TicketDetails() {
           <span className="px-2.5 py-0.5 text-xs rounded-md bg-gray-100 font-medium uppercase text-gray-700">
             {ticket.priority} Priority
           </span>
-          {ticket.status.toLowerCase() !== "closed" && (
+          {!isClosed && (
             <Button
               variant="outline"
               size="xs"
@@ -210,7 +222,7 @@ export default function TicketDetails() {
           <h3 className="text-base font-bold text-gray-900">
             Conversation History ({ticket.messages?.length || 0})
           </h3>
-          {ticket.status.toLowerCase() !== "closed" && (
+          {!isClosed && (
             <Button variant="success" size="xs" onClick={() => setIsReplyModalOpen(true)}>
               Reply
             </Button>
@@ -236,7 +248,7 @@ export default function TicketDetails() {
                   </span>
                 </div>
 
-                <p className="text-sm sm:text-base text-gray-800 leading-relaxed pl-10">
+                <p className="text-sm sm:text-base text-gray-800 leading-relaxed pl-10 whitespace-pre-wrap break-words">
                   {msg.message}
                 </p>
 
@@ -272,6 +284,7 @@ export default function TicketDetails() {
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
               <h3 className="font-bold text-lg text-gray-900">Reply to Ticket</h3>
               <button
+                type="button"
                 onClick={() => setIsReplyModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
@@ -379,5 +392,13 @@ export default function TicketDetails() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TicketDetails() {
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <TicketDetailsContent />
+    </Suspense>
   );
 }

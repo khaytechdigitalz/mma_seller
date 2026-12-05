@@ -370,7 +370,7 @@ export default function SupportTicketTable() {
 
                   <TableCell className="pr-6 whitespace-nowrap">
                     <div className="flex items-center gap-1">
-                      <Link href={`/support/${item.id}`}>
+                      <Link href={`/support/details?ticket_id=${item.id}`}>
                         <Button
                           variant="icon"
                           className="hover:text-primary transition-colors"

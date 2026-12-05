@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { Suspense, useState, useEffect, useCallback, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Trash } from "@/icons";
 import { Button } from "@/components/ui/button";
@@ -85,10 +85,10 @@ const statusOptions: Option[] = [
   { label: "Approved", value: "approved" },
 ];
 
-export default function EditProductPage() {
+function EditProductContent() {
   const router = useRouter();
-  const params = useParams();
-  const productId = params?.id as string;
+  const searchParams = useSearchParams();
+  const productId = searchParams.get("productId");
 
   const [isLoadingProduct, setIsLoadingProduct] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -121,9 +121,9 @@ export default function EditProductPage() {
 
   // Pricing & Stock
   const [unitPrice, setUnitPrice] = useState("");
-  const [purchasePrice, setPurchasePrice] = useState(""); 
+  const [purchasePrice, setPurchasePrice] = useState("");
   const [discount, setDiscount] = useState("");
-  const [discountType, setDiscountType] = useState("flat"); 
+  const [discountType, setDiscountType] = useState("flat");
 
   // Attributes State
   const [selectedAttributes, setSelectedAttributes] = useState<SelectedAttribute[]>([]);
@@ -131,7 +131,7 @@ export default function EditProductPage() {
   // Files State
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
-  
+
   const [galleryImages, setGalleryImages] = useState<GalleryItem[]>([]);
   const [galleryKey, setGalleryKey] = useState<number>(0);
 
@@ -141,17 +141,21 @@ export default function EditProductPage() {
   const [metaImage, setMetaImage] = useState<File | null>(null);
   const [metaImagePreview, setMetaImagePreview] = useState<string | null>(null);
 
-  // Cleanup object URLs on unmount
+  // Track local preview URLs and release them only on unmount
+  const objectUrls = useRef<string[]>([]);
+
+  const createPreviewUrl = (file: File) => {
+    const url = URL.createObjectURL(file);
+    objectUrls.current.push(url);
+    return url;
+  };
+
   useEffect(() => {
+    const urls = objectUrls.current;
     return () => {
-      galleryImages.forEach((img) => {
-        if (!img.isExisting) URL.revokeObjectURL(img.previewUrl);
-      });
-      if (thumbnailPreview && !thumbnailPreview.startsWith("http")) {
-        URL.revokeObjectURL(thumbnailPreview);
-      }
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [galleryImages, thumbnailPreview]);
+  }, []);
 
   // Helper safely extracts inner array data
   const extractList = useCallback((responseValue: any) => {
@@ -209,7 +213,11 @@ export default function EditProductPage() {
 
   // Fetch Product Details and Prefill Form
   useEffect(() => {
-    if (!productId) return;
+    if (!productId) {
+      toast.error("No product ID provided.");
+      router.push("/products");
+      return;
+    }
 
     const fetchProductDetails = async () => {
       setIsLoadingProduct(true);
@@ -235,10 +243,10 @@ export default function EditProductPage() {
         setDescription(data.description || "");
         setTags(Array.isArray(data.tags) ? data.tags : []);
 
-        // Pricing & Inventory
-        setUnitPrice(data.unit_price !== undefined ? String(data.unit_price) : "");
-        setPurchasePrice(data.purchase_price !== undefined ? String(data.purchase_price) : "");
-        setDiscount(data.discount !== undefined ? String(data.discount) : "");
+        // Pricing & Inventory (?? also covers null values)
+        setUnitPrice(String(data.unit_price ?? ""));
+        setPurchasePrice(String(data.purchase_price ?? ""));
+        setDiscount(String(data.discount ?? ""));
         setDiscountType(data.discount_type || "flat");
 
         // Images & Files
@@ -287,9 +295,11 @@ export default function EditProductPage() {
   useEffect(() => {
     if (!category) {
       setSubcategories([]);
-      setSubcategory("");
       return;
     }
+
+    // Ignore a slow response for a category that is no longer selected
+    let cancelled = false;
 
     const fetchSubcategories = async () => {
       setIsSubcategoryLoading(true);
@@ -297,35 +307,45 @@ export default function EditProductPage() {
         const response = await apiClient.get("subcategories", {
           params: { category_id: category },
         });
-        const subData = extractList(response);
+        if (cancelled) return;
         setSubcategories(
-          subData.map((sc: any) => ({
+          extractList(response).map((sc: any) => ({
             label: sc.name,
             value: String(sc.id),
           }))
         );
       } catch (err) {
         console.error("Failed to fetch subcategories:", err);
-        setSubcategories([]);
+        if (!cancelled) setSubcategories([]);
       } finally {
-        setIsSubcategoryLoading(false);
+        if (!cancelled) setIsSubcategoryLoading(false);
       }
     };
 
     fetchSubcategories();
+
+    return () => {
+      cancelled = true;
+    };
   }, [category, extractList]);
+
+  // Category Handler: clear the old subcategory when the user changes category
+  const handleCategoryChange = (value: string) => {
+    if (value === category) return;
+    setCategory(value);
+    setSubcategory("");
+  };
 
   // Thumbnail Handler
   const handleThumbnailSelect = (file: File | null) => {
-    if (thumbnailPreview && !thumbnailPreview.startsWith("http")) {
-      URL.revokeObjectURL(thumbnailPreview);
-    }
     setThumbnail(file);
-    if (file) {
-      setThumbnailPreview(URL.createObjectURL(file));
-    } else {
-      setThumbnailPreview(null);
-    }
+    setThumbnailPreview(file ? createPreviewUrl(file) : null);
+  };
+
+  // Meta Image Handler
+  const handleMetaImageSelect = (file: File | null) => {
+    setMetaImage(file);
+    setMetaImagePreview(file ? createPreviewUrl(file) : null);
   };
 
   // Gallery Images Handlers
@@ -340,7 +360,7 @@ export default function EditProductPage() {
     const newGalleryItem: NewGalleryImage = {
       id: `${file.name}-${Date.now()}`,
       file,
-      previewUrl: URL.createObjectURL(file),
+      previewUrl: createPreviewUrl(file),
       isExisting: false,
     };
 
@@ -349,13 +369,7 @@ export default function EditProductPage() {
   };
 
   const handleRemoveGalleryImage = (id: string) => {
-    setGalleryImages((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target && !target.isExisting) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return prev.filter((item) => item.id !== id);
-    });
+    setGalleryImages((prev) => prev.filter((item) => item.id !== id));
   };
 
   // Tag Handlers
@@ -405,6 +419,8 @@ export default function EditProductPage() {
 
   // Submit Handler
   const handleSubmit = async () => {
+    if (!productId) return;
+
     if (!name || !category || !unitPrice || !sku) {
       toast.error("Please fill in all required fields (Name, Category, SKU, Unit Price).");
       return;
@@ -522,7 +538,7 @@ export default function EditProductPage() {
             label="Category *"
             options={categories}
             value={category}
-            onChange={setCategory}
+            onChange={handleCategoryChange}
           />
           <div className="relative">
             <CustomFloatingSelect
@@ -537,7 +553,7 @@ export default function EditProductPage() {
               </div>
             )}
           </div>
-          
+
           <CustomFloatingSelect
             label="Brand"
             options={brands}
@@ -769,13 +785,13 @@ export default function EditProductPage() {
         <h2 className="text-lg font-bold text-gray-900">Pricing & Inventory</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           <FloatingInput
-            label="Unit Price ($) *"
+            label="Unit Price (₦) *"
             type="number"
             value={unitPrice}
             onChange={(e) => setUnitPrice(e.target.value)}
           />
           <FloatingInput
-            label="Purchase Price ($)"
+            label="Purchase Price (₦)"
             type="number"
             value={purchasePrice}
             onChange={(e) => setPurchasePrice(e.target.value)}
@@ -793,7 +809,7 @@ export default function EditProductPage() {
               value={discountType}
               onChange={setDiscountType}
             />
-          </div> 
+          </div>
         </div>
       </div>
 
@@ -810,7 +826,7 @@ export default function EditProductPage() {
             <FileUploader
               title="Meta Image"
               maxSizeText="Max size 2.0 MB"
-              onFileSelect={(file) => setMetaImage(file)}
+              onFileSelect={handleMetaImageSelect}
             />
             {metaImagePreview && (
               <div className="relative size-12 rounded-lg border border-gray-200 overflow-hidden">
@@ -850,5 +866,19 @@ export default function EditProductPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+export default function EditProductPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full bg-white rounded-2xl min-h-[400px] flex items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <EditProductContent />
+    </Suspense>
   );
 }

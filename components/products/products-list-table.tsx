@@ -295,7 +295,7 @@ export default function ProductListTable({
                        
                         <DropdownMenuItem asChild>
                           <Link
-                            href={`/products/edit/${product.id}`}
+                            href={`/products/edit?productId=${product.id}`}
                             className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer"
                           >
                             <Pencil className="size-4 text-gray-500" />
